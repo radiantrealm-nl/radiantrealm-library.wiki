@@ -75,3 +75,12 @@ Let's say we have the following Websocket frame, ready to send.
 | 2    | Payload length 1 | 0b11110100 | 0xF4 |
 | 3    | Payload length 2 | 0b00000001 | 0x01 |
 | >4   | Payload body     | ...        | ...  |
+
+## General workflow
+Step-by-step server implementation.
+1. Read the FIN bit.
+2. Read the WSOP Code.
+3. If WSOP has payload, read the PLI.
+4. If WSOP equals `0x3`, read the next byte as the MIME type.
+5. Read the payload length according to the PLI.
+6. Read the actual payload with the suggested length.
