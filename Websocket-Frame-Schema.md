@@ -84,3 +84,7 @@ Step-by-step server implementation.
 4. If WSOP equals `0x3`, read the next byte as the MIME type.
 5. Read the payload length according to the PLI.
 6. Read the actual payload with the suggested length.
+
+A few additional rules:
+- The whole frame must be at least 1 frame long.
+- The close frame does not contain a PLI, only two additional bytes for the close status code.
