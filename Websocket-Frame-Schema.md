@@ -1,32 +1,39 @@
+This custom frame format extends the standard WebSocket framing rules to allow more expressive message typing and efficient payload length encoding.
 
-### FIN
-Indicates whether this is the final frame of a message.
+## Frame header structure
 
-## PLI
-The payload length indicator defines the size of the payload length.
-| Payload length | Bits | Max payload size (bytes) |
-|----------------|------|--------------------------|
-| 1 byte         | 0b00 | 256 bytes                |
-| 2 bytes        | 0b01 | 64 kilobytes             |
-| 3 bytes        | 0b10 | 16 megabytes             |
-| 4 bytes        | 0b11 | 4 gigabytes              |
+## First byte
+The first header byte is mandatory across all requests.
+| Bit position | Description                                        | Notes                |
+|--------------|----------------------------------------------------|----------------------|
+| Bit 0        | `FIN` Wheter this is the final frame of a message. | Final frame if true. |
+| Bits 1-2     | `PLI` Payload length indicator.                    |                      |
+| Bits 4-7     | `WSOP` Websocket Operator Code                     |                      |
 
-Doing so prevents the usage of countless zero fields (`0x00`).
+## Payload Length Indicator (PLI)
+Defines the size of the length field that follows the header. This avoids the overly large 64-bit length field from the RFC-6455 standard unless needed.
+| Bits     | Length Field Size | Maximum Payload Size |
+| -------- | ----------------- | -------------------- |
+| `00`     | 1 byte            | 256 bytes            |
+| `01`     | 2 bytes           | 64 KB                |
+| `10`     | 3 bytes           | 16 MB                |
+| `11`     | 4 bytes           | 4 GB                 |
 
-### Wsop Code
-Websocket Operator Code, based on RFC-6455 protocol.
-| Hex | Frame type   | Contains payload body |
-|-----|--------------|-----------------------|
-| 0x0 | Continuation | No                    |
-| 0x1 | Text (UTF8)  | Yes                   |
-| 0x2 | Binary       | Yes                   |
-| 0x3 | MimeType     | Yes                   |
-| 0x8 | Close        | Yes (Status Code)     |
-| 0x9 | Ping         | No                    |
-| 0xA | Pong         | No                    |
+## Websocket Operator Codes (WSOP)
+Operator code built on the standard RFC-6455 protocol, with extended codes for MIME type-specific frames.
+| Hex   | Meaning                     | Has Payload?      |
+| ----- | --------------------------- | ----------------- |
+| `0x0` | Continuation                | No                |
+| `0x1` | Text (UTF-8)                | Yes               |
+| `0x2` | Binary (Octet Stream)       | Yes               |
+| `0x3` | MIME Type Frame             | Yes               |
+| `0x8` | Close                       | Yes (status code) |
+| `0x9` | Ping                        | No                |
+| `0xA` | Pong                        | No                |
 
-### Mime Type
-If the Wsop Code is `0x3`, another byte is used to define the MimeType.
+## MIME Type
+When the WSOP Code is `0x3`,  the next byte defines the MIME Type of the payload.
+Here is your `MimeType` enumerator converted into a GitHub-Markdown table:
 | Hex Code | Mime Type                  |
 |----------|----------------------------|
 | 0x01     | text/plain                 |
@@ -48,21 +55,23 @@ If the Wsop Code is `0x3`, another byte is used to define the MimeType.
 | 0x11     | video/mp4                  |
 | 0x12     | video/webm                 |
 
-## 
+A maximum of 256 different MIME Types can be defined.
 
-### First header byte
-The first byte contains three main sections.
-- `FIN` = Final message in this frame.
-- `PLI` = Indicates the size of the payload length.
-- `OP Code` = Default 
+## Payload length
+As defined before in the PLI, a field of 1 tot 4 bytes defines the actual payload length, in bytes.
 
-| Bit | Purpose      | Mandatory                 |
-|-----|--------------|---------------------------|
-| 0   | FIN          | Yes                       |
-| 1   | PLI          | Only with payload frames. |
-| 2   | PLI          | Only with payload frames. |
-| 3   |              |                           |
-| 4   | OP Code      | MSB                       |
-| 5   | OP Code      |                           |
-| 6   | OP Code      |                           |
-| 7   | OP Code      | LSB                       |
+### Example
+Let's say we have the following Websocket frame, ready to send.
+- It's the final frame of this message.
+- The WSOP Code is `0x3`, meaning we have a MIME type-field.
+- Additionally, we have a PLI field, let's say it's 2 bytes long.
+- The MIME type-field defines it's Mime Type would be `application/json`.
+- The payload length field defines the payload is e.g. 3 kilobytes long.
+
+| Byte | Meaning          | Binary     | Hex  |
+|------|------------------|------------|------|
+| 0    | FIN+PLI+WSOP     | 0b00110101 | 0x35 |
+| 1    | MIME             | 0b00000101 | 0x05 |
+| 2    | Payload length 1 | 0b11110100 | 0xF4 |
+| 3    | Payload length 2 | 0b00000001 | 0x01 |
+| >4   | Payload body     | ...        | ...  |
